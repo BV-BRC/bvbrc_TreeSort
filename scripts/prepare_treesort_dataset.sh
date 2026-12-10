@@ -48,8 +48,8 @@ if [ ! -e "$main_fasta" ] || [ ! -s "$main_fasta" ]; then
    exit 1
 fi
 
-rm -r $outdir  # Clear out the directory
-mkdir $outdir  # Re-create the directory
+rm -r $outdir  # Delete the output directory and its contents.
+mkdir $outdir  # Recreate the directory
 
 name=${main_fasta##*/}
 
@@ -60,7 +60,7 @@ declare -a found_segments=()
 for seg in "${segments[@]}"
 do
    # Copy all this segment's sequences into a segment-specific FASTA file.
-   cat $main_fasta | smof grep "|${seg}|" > "${outdir}/${seg}-${name}"
+   cat $main_fasta | smof grep -P "\|\s*${seg}\s*\|" > "${outdir}/${seg}-${name}"
 
    # Was the FASTA file created and is it non-empty?
    if [[ -s "${outdir}/${seg}-${name}" ]]; then
@@ -68,7 +68,7 @@ do
       found_segments+=("$seg")
 
       echo -e "Aligning ${seg}...\n"
-      mafft --thread 6 "${outdir}/${seg}-${name}" | sed "s/|${seg}|/|/g"> "${outdir}/${seg}-${name}.aln"
+      mafft --thread 6 "${outdir}/${seg}-${name}" | sed "s/|[[:space:]]*${seg}[[:space:]]*|/|/g"> "${outdir}/${seg}-${name}.aln"
 
       if [ $? -ne 0 ]; then
          echo "MAFFT alignment failed"
@@ -100,7 +100,8 @@ if [ $FAST -eq 0 ]; then
 	for seg in "${found_segments[@]}"
 	do
 		if [ $seg != $ref_seg ]; then
-			fasttree -nt -gtr -gamma ${outdir}/${seg}-${name}.aln > ${outdir}/${seg}-${name}.tre &
+         # Note: FastTree doesn't like colons, parentheses, or commas in the sequence record's identifier.
+         fasttree -nt -gtr -gamma ${outdir}/${seg}-${name}.aln > ${outdir}/${seg}-${name}.tre &
 		fi
 	done
 	wait  # Wait to finish.
@@ -115,6 +116,7 @@ else
 	echo -e "Building trees in parallel with FastTree...\n"
 	for seg in "${found_segments[@]}"
 	do
+      # Note: FastTree doesn't like colons, parentheses, or commas in the sequence record's identifier.
 		fasttree -nt -gtr -gamma "${outdir}/${seg}-${name}.aln" > "${outdir}/${seg}-${name}.tre" &
 	done
 	wait  # Wait to finish.
