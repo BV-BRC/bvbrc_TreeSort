@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 import argparse
+from Bio import SeqIO
 import csv
 from dataclasses import dataclass
 from datetime import datetime
@@ -362,9 +363,9 @@ class TreeSortRunner:
          4) Rewrite FASTA headers and validate the FASTA content
          5) Write the FASTA file to out_fasta_path
       """
-      msg_prefix = "\t[build_input_fasta_from_group]"
+      log_prefix = "\t[build_input_fasta_from_group]"
 
-      sys.stdout.write(f"{msg_prefix} Using the genome group at {group_path}\n")
+      sys.stdout.write(f"{log_prefix} Using the genome group at {group_path}\n")
 
       genome_ids = self.get_genome_ids_from_group(group_path)
       if genome_ids is None or len(genome_ids) < 1:
@@ -410,7 +411,7 @@ class TreeSortRunner:
       if valid_genome_count < Constants.MIN_GENOMES_FOR_ANALYSIS:
          raise RuntimeError(f"At least {Constants.MIN_GENOMES_FOR_ANALYSIS} genomes are required for analysis but only {valid_genome_count} were provided")
       
-      sys.stdout.write(f"{msg_prefix} Created a FASTA file from the genome group\n")
+      sys.stdout.write(f"{log_prefix} Created a FASTA file from the genome group\n")
       sys.stdout.write("\n")
       return
 
@@ -446,9 +447,9 @@ class TreeSortRunner:
    # Parse the annotated tree file for reassorted strains and create "reassortments.csv".
    def create_reassortments_csv_file(self):
 
-      msg_prefix = "[create_reassortments_csv_file]"
+      log_prefix = "[create_reassortments_csv_file]"
 
-      sys.stdout.write(f"{msg_prefix} About to create the {Constants.REASSORTMENTS_FILE_NAME} file\n")
+      sys.stdout.write(f"{log_prefix} About to create the {Constants.REASSORTMENTS_FILE_NAME} file\n")
 
       # This will be assigned the result of the completed process.
       result = None
@@ -488,7 +489,7 @@ class TreeSortRunner:
       cmd.append(csv_file_path)
 
       # Display the command about to be run.
-      sys.stdout.write(f"{msg_prefix} {' '.join(cmd)}\n")
+      sys.stdout.write(f"{log_prefix} {' '.join(cmd)}\n")
 
       # Run the command
       result = subprocess.run(cmd, shell=False, check=True)
@@ -497,13 +498,13 @@ class TreeSortRunner:
          raise RuntimeError(f"Forester was unable to generate the CSV file\n")
 
       # Write the subprocess' stdout
-      sys.stdout.write(f"{msg_prefix} {result.stdout}\n")
+      sys.stdout.write(f"{log_prefix} {result.stdout}\n")
 
       # Open the CSV file
       with open(csv_file_path, newline="", encoding="utf-8") as csvfile:
          reader = csv.reader(csvfile)
 
-         sys.stdout.write(f"{msg_prefix} Reading the results CSV file\n")
+         sys.stdout.write(f"{log_prefix} Reading the results CSV file\n")
 
          for row in reader:
             
@@ -599,7 +600,7 @@ class TreeSortRunner:
 
       if len(result_rows) > 0:
 
-         sys.stdout.write(f"{msg_prefix} Writing transformed reassortment data to {reassortments_path}\n")
+         sys.stdout.write(f"{log_prefix} Writing transformed reassortment data to {reassortments_path}\n")
 
          # Sort the results so that the reassorted strains are at the top.
          sorted_result_rows = sorted(result_rows, key=lambda r: r["is_reassorted"], reverse=True)
@@ -619,7 +620,7 @@ class TreeSortRunner:
       s = "" if self.results.reassortments == 1 else "s"
       self.results.treesort_list.append(f"TreeSort found {self.results.reassortments} reassortment event{s}")
 
-      sys.stdout.write(f"{msg_prefix} The {Constants.REASSORTMENTS_FILE_NAME} file has been created\n")
+      sys.stdout.write(f"{log_prefix} The {Constants.REASSORTMENTS_FILE_NAME} file has been created\n")
       sys.stdout.write("\n")
       return
    
@@ -627,9 +628,9 @@ class TreeSortRunner:
    # Create the analysisResults.html file.
    def create_analysis_results_html(self):
 
-      msg_prefix = "[create_analysis_results_html]"
+      log_prefix = "[create_analysis_results_html]"
 
-      sys.stdout.write(f"{msg_prefix} About to create the {Constants.ANALYSIS_RESULTS_FILENAME} file\n")
+      sys.stdout.write(f"{log_prefix} About to create the {Constants.ANALYSIS_RESULTS_FILENAME} file\n")
 
       # The top-level path 
       top = safe_trim(os.getenv("KB_TOP"))
@@ -693,7 +694,7 @@ class TreeSortRunner:
          summary_file.write(str(html_template))
 
 
-      sys.stdout.write(f"{msg_prefix} Created the {Constants.ANALYSIS_RESULTS_FILENAME} file\n")
+      sys.stdout.write(f"{log_prefix} Created the {Constants.ANALYSIS_RESULTS_FILENAME} file\n")
       sys.stdout.write("\n")
 
       return
@@ -702,9 +703,9 @@ class TreeSortRunner:
    # Delete intermediate files that are not needed in the output.
    def delete_unnecessary_files(self):
 
-      msg_prefix = "[delete_unnecessary_files]"
+      log_prefix = "[delete_unnecessary_files]"
 
-      sys.stdout.write(f"{msg_prefix} About to delete files that are no longer needed\n")
+      sys.stdout.write(f"{log_prefix} About to delete files that are no longer needed\n")
 
       files = [
          Constants.DESCRIPTOR_FILE_NAME, 
@@ -729,7 +730,7 @@ class TreeSortRunner:
             else:
                raise RuntimeError(f"Unable to delete file {file_path}:\n {type(e).__name__}: {e}")
 
-      sys.stdout.write(f"{msg_prefix} Files have been deleted\n")
+      sys.stdout.write(f"{log_prefix} Files have been deleted\n")
       sys.stdout.write("\n")
       return
    
@@ -750,16 +751,16 @@ class TreeSortRunner:
          )
 
          if result is None:
-            raise Exception(f"Invalid result when downloading FASTA for genome {genome_id}\n")
+            raise Exception(f"Invalid result when downloading FASTA for genome {genome_id}")
          if result.returncode != 0:
             raise Exception(result.stderr)
          
       except subprocess.CalledProcessError as cpe:  
-         sys.stderr.write(f"Error downloading FASTA for genome {genome_id}:\n {cpe.stderr}\n")
+         sys.stderr.write(f"Error downloading FASTA for genome {genome_id}:\n {cpe.stderr}")
          return None
       
       except Exception as e:
-         sys.stderr.write(f"Error downloading FASTA for genome {genome_id}:\n {str(e)}\n")
+         sys.stderr.write(f"Error downloading FASTA for genome {genome_id}:\n {str(e)}")
 
       if result is None:
          return None
@@ -770,9 +771,9 @@ class TreeSortRunner:
    # Create a PhyloXML version of the result tree.
    def export_tree_as_phyloxml(self):
 
-      msg_prefix = "[export_tree_as_phyloxml]"
+      log_prefix = "[export_tree_as_phyloxml]"
 
-      sys.stdout.write(f"{msg_prefix} About to export the tree as a PhyloXML file\n")
+      sys.stdout.write(f"{log_prefix} About to export the tree as a PhyloXML file\n")
       
       # The paths of the annotated tree file and the PhyloXML file that will be created.
       tree_file_path = f"{self.work_directory}/{self.job_data.output_file}{Constants.TREE_FILE_EXTENSION}"
@@ -804,7 +805,7 @@ class TreeSortRunner:
             phyloxml_file_path]
 
          # Display the command about to be run.
-         sys.stdout.write(f"{msg_prefix} {' '.join(cmd)}\n")
+         sys.stdout.write(f"{log_prefix} {' '.join(cmd)}\n")
 
          # Run the command
          cmd_result = subprocess.run(cmd, shell=False, check=True, capture_output=True)
@@ -812,7 +813,7 @@ class TreeSortRunner:
             raise RuntimeError(f"Forester was unable to export the PhyloXML file")
 
          # Include the subprocess' stdout
-         sys.stdout.write(f"{msg_prefix} {cmd_result.stdout}\n")
+         sys.stdout.write(f"{log_prefix} {cmd_result.stdout}\n")
                   
       except subprocess.CalledProcessError as cpe:
          sys.stdout.write(f"{cpe.stdout}\n")
@@ -837,7 +838,7 @@ class TreeSortRunner:
       with open(phyloxml_file_path, 'w', encoding='utf-8') as file:
          file.write(phylo_xml)
 
-      sys.stdout.write(f"{msg_prefix} The PhyloXML file has been created\n")
+      sys.stdout.write(f"{log_prefix} The PhyloXML file has been created\n")
       sys.stdout.write("\n")
       return
 
@@ -846,9 +847,9 @@ class TreeSortRunner:
       """
       Fetch in chunks to avoid enormous URL length (even if API limit is 25k).
       """
-      msg_prefix = "\t[fetch_all_metadata]"
+      log_prefix = "\t[fetch_all_metadata]"
 
-      sys.stdout.write(f"{msg_prefix} About to fetch genome metadata\n")
+      sys.stdout.write(f"{log_prefix} About to fetch genome metadata\n")
 
       all_genomes: Dict[str, GenomeMetadata] = {}
 
@@ -863,7 +864,7 @@ class TreeSortRunner:
       if len(all_genomes) < Constants.MIN_GENOMES_FOR_ANALYSIS:
          raise Exception(f"At least {Constants.MIN_GENOMES_FOR_ANALYSIS} genomes are required for analysis and only {len(all_genomes)} valid genomes were included")
 
-      sys.stdout.write(f"{msg_prefix} Successfully fetched {len(all_genomes)} metadata record(s)\n")
+      sys.stdout.write(f"{log_prefix} Successfully fetched {len(all_genomes)} metadata record(s)\n")
 
       return all_genomes
 
@@ -899,8 +900,6 @@ class TreeSortRunner:
          # Example JSON: [{"collection_date":"2011-03-21","strain":"D/swine/Oklahoma/1334/2011","segment":["1","2","3","4","5","6","7"],"genome_id":"1173138.25"}]
          data = r.json()
 
-         valid_genomes = 0
-
          # Iterate over all genome metadata in the JSON.
          for rec in data:
             try:
@@ -920,14 +919,10 @@ class TreeSortRunner:
                # Add the genome metadata to the dictionary that will be returned.
                genomes[genome.genome_id] = genome
 
-               valid_genomes += 1
-
             except Exception as e:
                sys.stderr.write(str(e))
                continue
-          
-         #sys.stdout.write(f"Fetched metadata for {len(genome_ids)} genomes and {valid_genomes} were valid.\n")
-
+    
       except Exception as e:
          sys.stderr.write(f"An error occurred fetching genome metadata:\n {e}\n")
 
@@ -963,9 +958,9 @@ class TreeSortRunner:
    # Format the Results object as JSON.
    def format_results_as_json(self):
 
-      msg_prefix = "\t[format_results_as_json]"
+      log_prefix = "\t[format_results_as_json]"
 
-      sys.stdout.write(f"{msg_prefix} About to format results as JSON\n")
+      sys.stdout.write(f"{log_prefix} About to format results as JSON\n")
 
       if not self.results:
          raise RuntimeError("Error in format_results_as_json: The results object is invalid")
@@ -996,7 +991,7 @@ class TreeSortRunner:
       }
 
       self.results.json = json.dumps(results_json)
-      sys.stdout.write(f"{msg_prefix} The analysis results JSON:\n\n{self.results.json}\n")
+      sys.stdout.write(f"{log_prefix} The analysis results JSON:\n\n{self.results.json}\n")
       sys.stdout.write("\n")
       return True
 
@@ -1070,9 +1065,9 @@ class TreeSortRunner:
       Uses p3-get-genome-group "<workspace path>" and extracts genome_ids like 11320.471792
       """
 
-      msg_prefix = "\t[get_genome_ids_from_group]"
+      log_prefix = "\t[get_genome_ids_from_group]"
 
-      sys.stdout.write(f"{msg_prefix} About to retrieve genome metadata for the genome group\n")
+      sys.stdout.write(f"{log_prefix} About to retrieve genome metadata for the genome group\n")
 
       ids: List[str] = []
 
@@ -1104,7 +1099,7 @@ class TreeSortRunner:
          sys.stderr.write(f"Error reading genome group:\n {e}")
          return None
 
-      sys.stdout.write(f"{msg_prefix} The genome group contains {len(ids)} genome IDs\n")
+      sys.stdout.write(f"{log_prefix} The genome group contains {len(ids)} genome IDs\n")
 
       return ids
 
@@ -1143,9 +1138,9 @@ class TreeSortRunner:
    # Move intermediate files into a subdirectory in the working directory.
    def move_intermediate_files(self):
 
-      msg_prefix = "[move_intermediate_files]"
+      log_prefix = "[move_intermediate_files]"
 
-      sys.stdout.write(f"{msg_prefix} About to move intermediate files into the working directory\n")
+      sys.stdout.write(f"{log_prefix} About to move intermediate files into the working directory\n")
 
       output_phyloxml_file = f"{self.job_data.output_file}{Constants.PHYLOXML_FILE_EXTENSION}"
       output_tree_file = f"{self.job_data.output_file}{Constants.TREE_FILE_EXTENSION}"
@@ -1169,7 +1164,7 @@ class TreeSortRunner:
          if item not in files_to_exclude and os.path.exists(item_path):
             subprocess.run(["mv", item_path, output_subdir], shell=False, check=True, capture_output=True)
 
-      sys.stdout.write(f"{msg_prefix} The intermediate files have been moved\n")
+      sys.stdout.write(f"{log_prefix} The intermediate files have been moved\n")
       sys.stdout.write("\n")
       return
 
@@ -1307,7 +1302,7 @@ class TreeSortRunner:
       return
    
 
-   def populate_segments_for_analysis(self, segments: str):
+   def populate_segments_for_analysis(self, segments: str|None):
 
       # Initialize the segment list
       self.segments_for_analysis = []
@@ -1336,12 +1331,13 @@ class TreeSortRunner:
       return
    
 
-   # Determine the source of the FASTA input file and prepare it for use.
+   # Determine the source of the FASTA input file and prepare it for use. When using 
+   # genome groups for the input, a FASTA file will be generated using the genomes in the group.
    def prepare_input_file(self):
 
-      msg_prefix = "[prepare_input_file]"
+      log_prefix = "[prepare_input_file]"
 
-      sys.stdout.write(f"{msg_prefix} Preparing the FASTA input file\n")
+      sys.stdout.write(f"{log_prefix} Preparing the FASTA input file\n")
 
       # The input source determines how the input file is provided.
       input_source = safe_trim(self.job_data.input_source)
@@ -1353,12 +1349,14 @@ class TreeSortRunner:
 
          # Copy the input file from the workspace to the working directory.
          fetch_fasta_cmd = ["p3-cp", f"ws:{self.job_data.input_fasta_file_id}", self.input_filename]
-         subprocess.run(fetch_fasta_cmd, shell=False, capture_output=True, check=True)
 
-         sys.stdout.write(f"{msg_prefix} Retrieved the FASTA file from the workspace\n")
+         result = subprocess.run(fetch_fasta_cmd, shell=False, capture_output=True, check=True)
+         if result.returncode != 0:
+            raise RuntimeError(f"Error in prepare_input_file: Unable to copy the FASTA file from the workspace")
+         
+         sys.stdout.write(f"{log_prefix} Retrieved the FASTA file from the workspace\n")
 
-         """if result.returncode != 0:
-            raise RuntimeError("Error in prepare_input_file: Unable to copy the FASTA file from the workspace")"""
+         # TODO: validate the FASTA file!
 
       elif input_source == InputSource.FastaGroupID.value:
 
@@ -1369,10 +1367,10 @@ class TreeSortRunner:
          if len(group_path) < 1:
             raise ValueError("Error in prepare_input_file: Invalid input genome group id/path")
 
-         # Build input.fasta from the genome group (downloads genome FASTA + rewrites headers)
+         # Build input.fasta from the genome group (downloads genome FASTA and rewrites headers)
          self.build_input_fasta_from_group(group_path, self.input_filename)
 
-         sys.stdout.write(f"{msg_prefix} Created a FASTA file from the genome group\n")
+         sys.stdout.write(f"{log_prefix} Created a FASTA file from the genome group\n")
          
       elif input_source == InputSource.FastaExistingDataset.value:
 
@@ -1388,7 +1386,7 @@ class TreeSortRunner:
          with open(self.input_filename, "w+") as input_file:
             input_file.write(str(self.job_data.input_fasta_data))
 
-         sys.stdout.write(f"{msg_prefix} Created a FASTA file using the data provided\n")
+         sys.stdout.write(f"{log_prefix} Created a FASTA file using the data provided\n")
 
       else:
          raise ValueError(f"Error in prepare_input_file: Invalid input source {input_source}")
@@ -1410,11 +1408,12 @@ class TreeSortRunner:
 
    def process_genome_fasta(self, fasta_text: str, genome: GenomeMetadata) -> str:
       """
-      Iterate over every sequence, reformatting header lines as ">STRAIN|SUBTYPE|SEGMENT|YYYY-MM-DD", only
-      include sequences for requested segments, and make sure a sequence for the reference segment exists.
+      Iterate over every sequence, reformatting header lines as ">STRAIN|SUBTYPE|SEGMENT|YYYY-MM-DD". We will 
+      1) make sure there's a sequence for the reference segment and 2) only include sequences for segments that will
+      be included in the analysis.
       """
 
-      found_segments = set()
+      segments_encountered = set()
 
       segment_name = None
       skip_sequence = False
@@ -1426,11 +1425,12 @@ class TreeSortRunner:
          # Is this is a header line?
          if line.startswith(">"):
 
-            # If a previous sequence has been parsed, add its segment name to the list of encountered segments.
+            # If a previous sequence has already been parsed, add its segment name to the list of encountered segments.
             if len(output_fasta) > 0 and segment_name is not None:
-               found_segments.add(segment_name)
+               segments_encountered.add(segment_name)
 
             # Example FASTA header in the input: ">1173138.25.con.0006"
+            # QUESTION: Will the FASTA header always have this format???
             match = re.search(r"\.(\d+)(\s|$)", line[1:])
             if not match:
                sys.stderr.write(f"Invalid FASTA header format for genome {genome.genome_id}: {line}")
@@ -1450,7 +1450,7 @@ class TreeSortRunner:
                skip_sequence = True
                continue
 
-            if segment_name in found_segments:
+            if segment_name in segments_encountered:
                sys.stderr.write(f"Duplicate sequence found for segment {segment_name} in genome {genome.genome_id}\n")
                skip_sequence = True
                continue
@@ -1470,16 +1470,16 @@ class TreeSortRunner:
             output_fasta.append(line)
 
       # If a previous sequence has been parsed, add its segment name to the list of encountered segments.
-      if len(output_fasta) > 0 and segment_name is not None and segment_name not in found_segments:
-         found_segments.add(segment_name)
+      if len(output_fasta) > 0 and segment_name is not None and segment_name not in segments_encountered:
+         segments_encountered.add(segment_name)
 
       # Did we find enough segments?
-      if len(found_segments) < 2:
-         sys.stderr.write(f"Excluding FASTA for genome {genome.genome_id}: Not enough segments for analysis ({len(found_segments)})")
+      if len(segments_encountered) < 2:
+         sys.stderr.write(f"Excluding FASTA for genome {genome.genome_id}: Not enough segments for analysis ({len(segments_encountered)})")
          return ""
 
       # Did we find the reference segment?
-      if self.job_data.ref_segment not in found_segments:
+      if self.job_data.ref_segment not in segments_encountered:
          sys.stderr.write(f"Excluding FASTA for genome {genome.genome_id}: No sequence found for reference segment ({self.job_data.ref_segment})")
          return ""
 
@@ -1610,9 +1610,9 @@ class TreeSortRunner:
    # Parse the segment-specific output files containing TreeTime's stdout.
    def process_treetime_stdout_files(self) -> bool:
 
-      msg_prefix = "\t[process_treetime_stdout_files]"
+      log_prefix = "\t[process_treetime_stdout_files]"
 
-      sys.stdout.write(f"{msg_prefix} About to process stdout from TreeTime\n")
+      sys.stdout.write(f"{log_prefix} About to process stdout from TreeTime\n")
 
       if self.segments_for_analysis is None or len(self.segments_for_analysis) < 1:
          sys.stderr.write("Error in process_treetime_stdout_files: No segments were specified")
@@ -1649,7 +1649,7 @@ class TreeSortRunner:
             is_success = False
             continue
 
-      sys.stdout.write(f"{msg_prefix} Finished processing TreeTime stdout\n")
+      sys.stdout.write(f"{log_prefix} Finished processing TreeTime stdout\n")
 
       return is_success
    
@@ -1660,9 +1660,9 @@ class TreeSortRunner:
       # We will calculate how long prepare_dataset takes.
       start_time = datetime.now()
       
-      msg_prefix = "[run_prepare_dataset]"
+      log_prefix = "[run_prepare_dataset]"
 
-      sys.stdout.write(f"{msg_prefix} About to run prepare_treesort_dataset.sh\n")
+      sys.stdout.write(f"{log_prefix} About to run prepare_treesort_dataset.sh\n")
 
       # This will be assigned the result of the completed process.
       result = None
@@ -1692,7 +1692,7 @@ class TreeSortRunner:
          cmd.append(self.work_directory)
 
          # Display the command about to be run.
-         sys.stdout.write(f"{msg_prefix} {' '.join(cmd)}\n")
+         sys.stdout.write(f"{log_prefix} {' '.join(cmd)}\n")
 
          # Run the command
          result = subprocess.run(cmd, shell=False, capture_output=True, text=True, check=True)
@@ -1721,23 +1721,23 @@ class TreeSortRunner:
                # Use the segments found by TreeTime to populate the list of segments we will include in the analysis.
                self.populate_segments_for_analysis(safe_trim(segment_line).upper())
                
-               sys.stdout.write(f"{msg_prefix} The list of segments has been updated to {','.join(self.segments_for_analysis)}\n")
+               sys.stdout.write(f"{log_prefix} The list of segments has been updated to {','.join(self.segments_for_analysis)}\n")
             else:
                # Write the script's stdout to run_treesort.py's stdout.
                sys.stdout.write(f"\t{line}\n")
          
       except subprocess.CalledProcessError as cpe:
          if cpe.stdout is not None:
-            sys.stdout.write(f"{msg_prefix} {cpe.stdout}\n")
+            sys.stdout.write(f"{log_prefix} {cpe.stdout}\n")
          raise RuntimeError(f"Error in TreeSortRunner.run_prepare_dataset:\n {cpe.stderr}")
       
       except Exception as e:
          if result is not None:
-            sys.stdout.write(f"{msg_prefix} {result.stdout}\n")
+            sys.stdout.write(f"{log_prefix} {result.stdout}\n")
          raise RuntimeError(f"Error in TreeSortRunner.run_prepare_dataset:\n {type(e).__name__}: {e}")
 
       # Print the end time and total duration of prepare_dataset.
-      sys.stdout.write(f"{msg_prefix} Finished prepare_dataset at {TreeSortRunner.format_end_datetime_with_duration(datetime.now(), start_time)}\n")
+      sys.stdout.write(f"{log_prefix} Finished prepare_dataset at {TreeSortRunner.format_end_datetime_with_duration(datetime.now(), start_time)}\n")
       sys.stdout.write("\n")
       return
 
@@ -1745,9 +1745,9 @@ class TreeSortRunner:
    # Run TreeSort in a sub-process.
    def tree_sort(self):
 
-      msg_prefix = "[tree_sort]"
+      log_prefix = "[tree_sort]"
 
-      sys.stdout.write(f"{msg_prefix} About to run TreeSort\n")
+      sys.stdout.write(f"{log_prefix} About to run TreeSort\n")
 
       # This will be assigned the result of the completed process.
       result = None
@@ -1804,7 +1804,7 @@ class TreeSortRunner:
          cmd.append(str(self.job_data.p_value))
 
          # Print the treesort command line that will be run.
-         sys.stdout.write(f"{msg_prefix} {' '.join(cmd)}\n")
+         sys.stdout.write(f"{log_prefix} {' '.join(cmd)}\n")
 
          # Run the command
          result = subprocess.run(cmd, capture_output=True, text=True, check=True)
@@ -1813,14 +1813,14 @@ class TreeSortRunner:
 
          # Update the results object with TreeSort's stdout and write to stdout.
          self.results.treesort_stdout = result.stdout
-         sys.stdout.write(f"{msg_prefix} {result.stdout}\n")
+         sys.stdout.write(f"{log_prefix} {result.stdout}\n")
          
       except subprocess.CalledProcessError as cpe:
 
          # Update the results object with TreeSort's stdout and write to stdout.
          if cpe.stdout is not None:
             self.results.treesort_stdout = cpe.stdout
-            sys.stdout.write(f"{msg_prefix} {cpe.stdout}\n")
+            sys.stdout.write(f"{log_prefix} {cpe.stdout}\n")
 
          raise RuntimeError(f"Error in TreeSortRunner.tree_sort:\n {cpe.stderr}")
            
@@ -1829,18 +1829,18 @@ class TreeSortRunner:
          # Update the results object with TreeSort's stdout and write to stdout.
          if result is not None and result.stdout is not None:
             self.results.treesort_stdout = result.stdout
-            sys.stdout.write(f"{msg_prefix} {result.stdout}\n")
+            sys.stdout.write(f"{log_prefix} {result.stdout}\n")
 
          if e is None:
             raise RuntimeError(f"An unknown error occurred in TreeSortRunner.tree_sort")
          else:
             raise RuntimeError(f"Error in TreeSortRunner.tree_sort:\n {type(e).__name__}: {e}")
 
-      sys.stdout.write(f"{msg_prefix} TreeSort has completed\n")
+      sys.stdout.write(f"{log_prefix} TreeSort has completed\n")
       sys.stdout.write("\n")
       return
 
-
+     
    # Validate the job's input_source.
    @staticmethod
    def validate_input_source(job_data: JobData):
@@ -1879,9 +1879,9 @@ class TreeSortRunner:
    # Validate the JobData instance and provide defaults when appropriate.
    def validate_job_data(self):
 
-      msg_prefix = "[validate_job_data]"
+      log_prefix = "[validate_job_data]"
 
-      sys.stdout.write(f"{msg_prefix} About to validate the job data\n")
+      sys.stdout.write(f"{log_prefix} About to validate the job data\n")
 
       if not self.job_data or not isinstance(self.job_data, JobData):
          raise ValueError("job_data is empty")
@@ -1910,30 +1910,7 @@ class TreeSortRunner:
       self.job_data.output_file = os.path.splitext(self.job_data.output_file)[0]
 
       # Use the job data's segments to populate the list of segments to include in the analysis.
-      self.populate_segments_for_analysis(safe_trim(self.job_data.segments).upper())
-
-      """
-      # The segments requested 
-      self.segments_for_analysis = []
-               
-      # Trim the segment list string and make it all uppercase.
-      # Note that the job data's segments should be comma-delimited!
-      str_segments = safe_trim(self.job_data.segments).upper()
-
-      # If no segments were provided, default to all valid segments.
-      if len(str_segments) < 1:
-         str_segments = ",".join(Constants.VALID_SEGMENTS)
-
-      for segment in str_segments.split(","):
-         # FUTURE: How will we validate segments when we support segmented viruses other than flu?
-         if not segment in Constants.VALID_SEGMENTS:
-            raise ValueError(f"{segment} is not a valid segment name")
-
-         self.segments_for_analysis.append(segment)
-
-      if len(self.segments_for_analysis) < 2:
-         raise ValueError("At least 2 segments are required for analysis")
-      """
+      self.populate_segments_for_analysis(self.job_data.segments)
 
       # Validate the reference segment and provide a default if not provided.
       self.job_data.ref_segment = safe_trim(self.job_data.ref_segment)
@@ -1952,11 +1929,11 @@ class TreeSortRunner:
       elif self.job_data.ref_segment not in self.segments_for_analysis:
          raise ValueError(f"The segments selected for analysis don't include the reference segment {self.job_data.ref_segment}")
 
-      # Reference tree inference (default to "FastTree")
+      # Reference tree inference tool (default to "FastTree")
       if not self.job_data.ref_tree_inference:
          self.job_data.ref_tree_inference = TreeInference.FastTree
 
-      sys.stdout.write(f"{msg_prefix} The job data is valid\n")
+      sys.stdout.write(f"{log_prefix} The job data is valid\n")
       sys.stdout.write("\n")
       return
 
