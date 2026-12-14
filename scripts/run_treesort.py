@@ -240,10 +240,10 @@ class GenomeMetadata:
       #   raise ValueError(f"Invalid subtype for genome {self.genome_id}\n")
 
       if segments is None or len(segments) < 1:
-         raise ValueError(f"Invalid segments for genome {genome_id}")
+         raise ValueError(f"Invalid segments for genome {self.genome_id}")
 
       # Convert segment names to our preferred format.
-      self.fasta_segments = TreeSortRunner.convert_segments_to_names(segments)
+      self.fasta_segments = TreeSortRunner.convert_segments_to_names(self.genome_id, segments)
 
 
 # The contents of the jobdesc.json file.
@@ -422,7 +422,7 @@ class TreeSortRunner:
 
 
    @staticmethod
-   def convert_segments_to_names(segments: list[str]):
+   def convert_segments_to_names(genome_id: str, segments: list[str]):
       """ Convert numbers, names, or labels like "PB2 (1)" to valid segment names. """
       segment_names = []
       
@@ -431,15 +431,21 @@ class TreeSortRunner:
          if len(segment) < 1:
             continue
 
-         # Extract the name from a label with a parenthesized segment number.
-         match = re.fullmatch(r"([A-Z][A-Z0-9]*)\s*\([1-8]\)", segment)
-         if match:
-            segment = match.group(1)
+         # Match 1) a segment name, 2) an integer, or 3) a segment name followed by an integer in parentheses.
+         match = re.fullmatch(r"^(?:[A-Za-z]{1,2}\d?|\d+)", segment)
+         if not match:
+            sys.stderr.write(f"Unable to identify segment {segment} in genome {genome_id}")
+            continue
 
-         # Convert numeric segments and validate the resulting name.
-         segment_name = Constants.SEGMENT_NUM_TO_NAME.get(segment, segment)
-         if segment_name in Constants.VALID_SEGMENTS:
-            segment_names.append(segment_name)
+         segment = safe_trim(match.group(1))
+         if len(segment) == 0:
+            continue
+
+         if segment.isdigit():
+            segment = Constants.SEGMENT_NUM_TO_NAME.get(segment, segment)
+
+         if segment in Constants.VALID_SEGMENTS:
+            segment_names.append(segment)
 
       return segment_names
 
