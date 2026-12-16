@@ -50,7 +50,7 @@ fi
 
 # Create a normalized copy of the FASTA input file in the same directory.
 normalized_input="$(dirname "$main_fasta")/normalized_input.fasta"
-./normalize_segments.sh "$main_fasta" > "$normalized_input"
+normalize_segments.sh "$main_fasta" > "$normalized_input"
 
 rm -r $outdir  # Delete the output directory and its contents.
 mkdir $outdir  # Recreate the directory

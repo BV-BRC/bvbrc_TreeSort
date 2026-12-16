@@ -238,9 +238,9 @@ class GenomeMetadata:
          raise ValueError(f"Invalid segments for genome {self.genome_id}")
 
       # Convert segment names to our preferred format.
-      self.fasta_segments = TreeSortRunner.convert_segments_to_names(self.genome_id, segments)
-      if self.fasta_segments is None:
-         raise ValueError(f"Unable to convert the segment list to a list of validated names for genome {self.genome_id}")
+      self.fasta_segments = TreeSortRunner.normalize_segment_list(segments, self.genome_id)
+      if self.fasta_segments is None or len(self.fasta_segments) < 1:
+         raise ValueError(f"Genome {self.genome_id} has invalid segments")
 
 
 # The contents of the jobdesc.json file.
@@ -416,40 +416,6 @@ class TreeSortRunner:
    def _chunked(self, items: List[str], n: int) -> Iterable[List[str]]:
       for i in range(0, len(items), n):
          yield items[i:i+n]
-
-
-   @staticmethod
-   def convert_segments_to_names(genome_id: str, segments: list[str]):
-      """ Convert numbers, names, or labels like "PB2 (1)" to valid segment names. """
-      segment_names = []
-      
-      for segment in segments:
-         segment = safe_trim(segment).upper()
-         if len(segment) < 1:
-            sys.stderr.write(f"Empty segment found in genome {genome_id}\n")
-            continue
-
-         # Match 1) a segment name, 2) an integer, or 3) a segment name followed by an integer in parentheses.
-         match = re.fullmatch(r"^(?:[A-Za-z]{1,2}\d?|\d+)", segment)
-         if not match:
-            sys.stderr.write(f"Unable to identify segment {segment} in genome {genome_id}\n")
-            continue
-
-         segment = safe_trim(match.group())
-         if len(segment) == 0:
-            sys.stderr.write(f"No matching segment was found in genome {genome_id}\n")
-            continue
-
-         if segment.isdigit():
-            segmentIndex = segment
-            segment = safe_trim(Constants.SEGMENT_NUM_TO_NAME.get(segmentIndex, segment))
-            if len(segment) < 1: 
-               sys.stderr.write(f"Unable to convert segment {segmentIndex} to a segment in genome {genome_id}\n")
-
-         if segment in Constants.VALID_SEGMENTS:
-            segment_names.append(segment)
-
-      return segment_names
 
 
    # Parse the annotated tree file for reassorted strains and create "reassortments.csv".
@@ -1200,7 +1166,74 @@ class TreeSortRunner:
          return f"{s}-01-01"
       return "0000-00-00"
 
-   
+   # Convert numbers, names, or labels like "PB2 (1)" to valid segment names and replace common 
+   # alternative names with our approved names. None will be returned if a segment is empty or invalid.
+   @staticmethod
+   def normalize_segment(segment: str, genome_id: str|None = None) -> str|None:
+
+      # The genome ID parameter is optional. If provided, it will be included in error messages.
+      genome_details = "" if genome_id is None else f" in genome {genome_id}"
+
+      segment = safe_trim(segment).upper()
+      if len(segment) < 1:
+         sys.stderr.write(f"Empty segment found{genome_details}\n")
+         return None
+
+      # Match 1) a segment name, 2) an integer, or 3) a segment name followed by an integer in parentheses.
+      match = re.fullmatch(r"^(?:[A-Za-z]{1,2}\d?|\d+)", segment)
+      if not match:
+         sys.stderr.write(f"Unable to identify segment {segment}{genome_details}\n")
+         return None
+
+      segment = safe_trim(match.group())
+      if len(segment) == 0:
+         sys.stderr.write(f"No matching segment was found{genome_details}\n")
+         return None
+
+      if segment.isdigit():
+         segmentIndex = segment
+         segment = safe_trim(Constants.SEGMENT_NUM_TO_NAME.get(segmentIndex, segment))
+         if len(segment) < 1: 
+            sys.stderr.write(f"Unable to convert the segment index {segmentIndex} to a segment name{genome_details}\n")
+
+      match segment:
+         case "M1" | "M2" | "MP":
+            segment = "M"
+         case "NS1" | "NS2" | "NEP":
+            segment = "NS"
+      
+      if segment not in Constants.VALID_SEGMENTS:
+         sys.stderr.write(f"Segment {segment} is not recognized as an approved segment name")
+         return None
+
+      return segment
+
+      
+   @staticmethod
+   def normalize_segment_list(segments: list[str]|str, genome_id: str|None = None) -> list[str]:
+
+      # The genome ID parameter is optional. If provided, it will be included in error messages.
+      genome_details = "" if genome_id is None else f" in genome {genome_id}"
+
+      input_segments = None
+      output_segments = []
+
+      if isinstance(segments, str):
+         input_segments = segments.split(",")
+      elif isinstance(segments, list) and all(isinstance(item, str) for item in segments):
+         input_segments = segments
+      else:
+         sys.stderr.write(f"Unhandled data type for segments parameter{genome_details}")
+         return []
+
+      for segment in input_segments:
+         result = TreeSortRunner.normalize_segment(segment, genome_id)
+         if result is not None:
+            output_segments.append(result)
+
+      return output_segments
+
+ 
    # Parse a line from TreeSort's stdout to look for important info.
    def parse_treesort_stdout_line(self, line: str):
 
@@ -1314,25 +1347,23 @@ class TreeSortRunner:
    
 
    def populate_segments_for_analysis(self, segments: str|None):
+      # Validate a list of segment names and replace alternative segment names with the approved name.
 
-      # Initialize the segment list
-      self.segments_for_analysis = []
-               
-      # Trim the segment list string and make it all uppercase.
-      # Note that the job data's segments should be comma-delimited!
-      str_segments = safe_trim(segments).upper()
+      # FUTURE: How will we validate segments when we support segmented viruses other than flu?
+      
+      # Trim the segment list string. Note that the job data's segments should be comma-delimited!
+      str_segments = safe_trim(segments)
 
       # If no segments were provided, default to all valid segments.
       if len(str_segments) < 1:
          str_segments = ",".join(Constants.VALID_SEGMENTS)
 
-      for segment in str_segments.split(","):
-         # FUTURE: How will we validate segments when we support segmented viruses other than flu?
-         if not segment in Constants.VALID_SEGMENTS:
-            raise ValueError(f"{segment} is not a valid segment name")
+      # Normalize the list of segment names.
+      self.segments_for_analysis = TreeSortRunner.normalize_segment_list(str_segments)
 
-         self.segments_for_analysis.append(segment)
-
+      if self.segments_for_analysis is None or len(self.segments_for_analysis) < 1:
+         raise ValueError("No valid segments were found")
+      
       if len(self.segments_for_analysis) < 2:
          raise ValueError("At least 2 segments are required for analysis")
 
@@ -1920,11 +1951,15 @@ class TreeSortRunner:
       # If output_file has a file extension, remove it (it will be added later, as necessary).
       self.job_data.output_file = os.path.splitext(self.job_data.output_file)[0]
 
+      # Validate the reference segment and provide a default if not provided.
+      ref_segment = TreeSortRunner.normalize_segment(self.job_data.ref_segment)
+
+      #safe_trim(self.job_data.ref_segment)
+      
       # Use the job data's segments to populate the list of segments to include in the analysis.
       self.populate_segments_for_analysis(self.job_data.segments)
 
-      # Validate the reference segment and provide a default if not provided.
-      self.job_data.ref_segment = safe_trim(self.job_data.ref_segment)
+      
 
       if not self.job_data.ref_segment:
 
