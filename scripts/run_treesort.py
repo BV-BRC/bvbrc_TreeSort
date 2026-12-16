@@ -119,7 +119,7 @@ class Constants:
    TREETIME_STDOUT_FILE_SUFFIX = "-treetime-stdout.txt"
 
    # A list of valid segments for the influenza virus.
-   VALID_SEGMENTS = ["PB2", "PB1", "PA", "HA", "NP", "NA", "MP", "NS"]
+   VALID_SEGMENTS = ["PB2", "PB1", "PA", "HA", "NP", "NA", "M", "NS"]
 
    SEGMENT_NUM_TO_NAME = {
       "1": "PB2",
@@ -128,7 +128,7 @@ class Constants:
       "4": "HA",
       "5": "NP",
       "6": "NA",
-      "7": "MP",
+      "7": "M",
       "8": "NS",
    }
 
@@ -218,7 +218,7 @@ class GenomeMetadata:
 
       self.genome_id = safe_trim(genome_id)
       if self.genome_id is None or len(self.genome_id) < 1:
-         raise ValueError(f"Invalid genome ID in GenomeMetadata\n")
+         raise ValueError(f"Invalid genome ID in GenomeMetadata")
 
       collection_date = safe_trim(collection_date)
       if collection_date is None or len(collection_date) < 1:
@@ -234,16 +234,13 @@ class GenomeMetadata:
       
       self.subtype = safe_trim(subtype)
 
-      # dmd 10/13/26: This is empty in what appear to be valid genomes and I think subtype is 
-      # only used in the strain's name in the FASTA header.
-      #if self.subtype is None or len(self.subtype) < 1:
-      #   raise ValueError(f"Invalid subtype for genome {self.genome_id}\n")
-
       if segments is None or len(segments) < 1:
          raise ValueError(f"Invalid segments for genome {self.genome_id}")
 
       # Convert segment names to our preferred format.
       self.fasta_segments = TreeSortRunner.convert_segments_to_names(self.genome_id, segments)
+      if self.fasta_segments is None:
+         raise ValueError(f"Unable to convert the segment list to a list of validated names for genome {self.genome_id}")
 
 
 # The contents of the jobdesc.json file.
@@ -429,20 +426,25 @@ class TreeSortRunner:
       for segment in segments:
          segment = safe_trim(segment).upper()
          if len(segment) < 1:
+            sys.stderr.write(f"Empty segment found in genome {genome_id}\n")
             continue
 
          # Match 1) a segment name, 2) an integer, or 3) a segment name followed by an integer in parentheses.
          match = re.fullmatch(r"^(?:[A-Za-z]{1,2}\d?|\d+)", segment)
          if not match:
-            sys.stderr.write(f"Unable to identify segment {segment} in genome {genome_id}")
+            sys.stderr.write(f"Unable to identify segment {segment} in genome {genome_id}\n")
             continue
 
-         segment = safe_trim(match.group(1))
+         segment = safe_trim(match.group())
          if len(segment) == 0:
+            sys.stderr.write(f"No matching segment was found in genome {genome_id}\n")
             continue
 
          if segment.isdigit():
-            segment = Constants.SEGMENT_NUM_TO_NAME.get(segment, segment)
+            segmentIndex = segment
+            segment = safe_trim(Constants.SEGMENT_NUM_TO_NAME.get(segmentIndex, segment))
+            if len(segment) < 1: 
+               sys.stderr.write(f"Unable to convert segment {segmentIndex} to a segment in genome {genome_id}\n")
 
          if segment in Constants.VALID_SEGMENTS:
             segment_names.append(segment)
@@ -529,7 +531,7 @@ class TreeSortRunner:
             HA = ""
             NP = ""
             NA = ""
-            MP = ""
+            M = ""
             NS = ""
 
             reassortment = ""
@@ -583,8 +585,8 @@ class TreeSortRunner:
                         NP = number
                      elif name == "NA":
                         NA = number
-                     elif name == "MP":
-                        MP = number
+                     elif name == "M":
+                        M = number
                      elif name == "NS":
                         NS = number
                
@@ -599,7 +601,7 @@ class TreeSortRunner:
                "HA": HA,
                "NP": NP,
                "NA": NA,
-               "MP": MP,
+               "M": M,
                "NS": NS,
             })
 
@@ -613,7 +615,7 @@ class TreeSortRunner:
 
          # Create the strain reassortments file.
          with open(reassortments_path, "w+", newline="", encoding="utf-8") as result_file:
-            writer = csv.DictWriter(result_file, fieldnames=["strain", "is_reassorted", "is_uncertain", "PB2", "PB1", "PA", "HA", "NP", "NA", "MP", "NS"])
+            writer = csv.DictWriter(result_file, fieldnames=["strain", "is_reassorted", "is_uncertain", "PB2", "PB1", "PA", "HA", "NP", "NA", "M", "NS"])
             writer.writeheader()
             writer.writerows(sorted_result_rows)
 
@@ -906,11 +908,14 @@ class TreeSortRunner:
          # Example JSON: [{"collection_date":"2011-03-21","strain":"D/swine/Oklahoma/1334/2011","segment":["1","2","3","4","5","6","7"],"genome_id":"1173138.25"}]
          data = r.json()
 
+         # dmd TEST
+         sys.stdout.write(json.dumps(data))
+
          # Iterate over all genome metadata in the JSON.
          for rec in data:
             try:
                genome = GenomeMetadata(
-                  collection_date=rec.get("collection_date"),
+                  collection_date = str(rec.get("collection_date")),
                   genome_id = str(rec.get("genome_id", "")),
                   segments = rec.get("segment"),
                   strain = rec.get("strain"),
