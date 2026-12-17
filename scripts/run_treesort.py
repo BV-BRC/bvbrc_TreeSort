@@ -874,9 +874,6 @@ class TreeSortRunner:
          # Example JSON: [{"collection_date":"2011-03-21","strain":"D/swine/Oklahoma/1334/2011","segment":["1","2","3","4","5","6","7"],"genome_id":"1173138.25"}]
          data = r.json()
 
-         # dmd TEST
-         sys.stdout.write(json.dumps(data))
-
          # Iterate over all genome metadata in the JSON.
          for rec in data:
             try:
