@@ -6,10 +6,8 @@
 # Example usage: ./prepare_treesort_dataset.sh --segments "HA,NA" segments.fasta HA myoutdir
 # Example with default segments:  ./prepare_treesort_dataset.sh segments.fasta HA myoutdir
 
-echo -e "Starting prepare_treesort_dataset.sh\n"
-
-# These are the default segment names
-declare -a segments=("PB2" "PB1" "PA" "HA" "NP" "NA" "MP" "NS")
+# An array of all approved/standardized segment names.
+declare -a segments=("PB2" "PB1" "PA" "HA" "NP" "NA" "M" "NS")
 FAST=0
 
 POSITIONAL_ARGS=()
@@ -50,10 +48,21 @@ if [ ! -e "$main_fasta" ] || [ ! -s "$main_fasta" ]; then
    exit 1
 fi
 
-rm -r $outdir  # Clear out the directory
-mkdir $outdir  # Re-create the directory
+# Create a normalized copy of the FASTA input file in the same directory.
+normalized_input="$(dirname "$main_fasta")/normalized_input.fasta"
+normalize_segments.sh "$main_fasta" > "$normalized_input"
+
+rm -r $outdir  # Delete the output directory and its contents.
+mkdir $outdir  # Recreate the directory
 
 name=${main_fasta##*/}
+
+# Normalize the reference segment by providing "HA" as a default, making it upper 
+# case and replacing alternative segment names with the approved versions.
+[[ -z ${ref_seg+x} ]] || [[ -n $ref_seg ]] || ref_seg=HA
+ref_seg=${ref_seg^^}
+ref_seg=$(printf '%s\n' "$ref_seg" |
+  sed -E 's/^(M1|M2|MP)$/M/; s/^(NS1|NS2|NEP)$/NS/')
 
 # Maintain an array of segments found in the FASTA file. 
 declare -a found_segments=()
@@ -62,7 +71,7 @@ declare -a found_segments=()
 for seg in "${segments[@]}"
 do
    # Copy all this segment's sequences into a segment-specific FASTA file.
-   cat $main_fasta | smof grep "|${seg}|" > "${outdir}/${seg}-${name}"
+   cat $normalized_input | smof grep -P "\|\s*${seg}\s*\|" > "${outdir}/${seg}-${name}"
 
    # Was the FASTA file created and is it non-empty?
    if [[ -s "${outdir}/${seg}-${name}" ]]; then
@@ -70,7 +79,7 @@ do
       found_segments+=("$seg")
 
       echo -e "Aligning ${seg}...\n"
-      mafft --thread 6 "${outdir}/${seg}-${name}" | sed "s/|${seg}|/|/g"> "${outdir}/${seg}-${name}.aln"
+      mafft --thread 6 "${outdir}/${seg}-${name}" | sed "s/|[[:space:]]*${seg}[[:space:]]*|/|/g"> "${outdir}/${seg}-${name}.aln"
 
       if [ $? -ne 0 ]; then
          echo "MAFFT alignment failed"
@@ -102,7 +111,8 @@ if [ $FAST -eq 0 ]; then
 	for seg in "${found_segments[@]}"
 	do
 		if [ $seg != $ref_seg ]; then
-			fasttree -nt -gtr -gamma ${outdir}/${seg}-${name}.aln > ${outdir}/${seg}-${name}.tre &
+         # Note: FastTree doesn't like colons, parentheses, or commas in the sequence record's identifier.
+         fasttree -nt -gtr -gamma ${outdir}/${seg}-${name}.aln > ${outdir}/${seg}-${name}.tre &
 		fi
 	done
 	wait  # Wait to finish.
@@ -117,6 +127,7 @@ else
 	echo -e "Building trees in parallel with FastTree...\n"
 	for seg in "${found_segments[@]}"
 	do
+      # Note: FastTree doesn't like colons, parentheses, or commas in the sequence record's identifier.
 		fasttree -nt -gtr -gamma "${outdir}/${seg}-${name}.aln" > "${outdir}/${seg}-${name}.tre" &
 	done
 	wait  # Wait to finish.
@@ -186,7 +197,5 @@ do
 	fi
 done
 wait
-
-echo -e "Completed prepare_treesort_dataset.sh\n"
 
 exit 0
